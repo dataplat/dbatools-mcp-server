@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
+import { classifyCommand } from "./tool-registry.js";
 import type { HelpIndex, HelpManifest, DbatoolsCommandHelp } from "./types.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -23,7 +24,13 @@ export function loadHelpManifest(): HelpManifest {
   }
 
   const raw = readFileSync(HELP_INDEX_PATH, "utf-8");
-  cachedManifest = JSON.parse(raw) as HelpManifest;
+  const manifest = JSON.parse(raw) as HelpManifest;
+  // Classify here rather than trusting the generated file, so a fix to the
+  // rules applies without regenerating the index.
+  for (const cmd of Object.values(manifest.commands)) {
+    cmd.riskLevel = classifyCommand(cmd.name);
+  }
+  cachedManifest = manifest;
   return cachedManifest;
 }
 
