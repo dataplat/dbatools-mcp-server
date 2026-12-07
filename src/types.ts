@@ -19,8 +19,10 @@ export interface DbatoolsExample {
 /** Full normalized help payload for one dbatools command */
 export interface DbatoolsCommandHelp {
   name: string;
-  verb: string;
-  noun: string;
+  /** null for aliases */
+  verb: string | null;
+  /** null for aliases */
+  noun: string | null;
   synopsis: string;
   description: string;
   parameters: DbatoolsParameter[];
