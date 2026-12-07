@@ -47,6 +47,15 @@ export interface SearchOptions {
   limit?: number;
 }
 
+/** Aliases are indexed with a null verb and noun, so fall back to the name. */
+function verbOf(c: DbatoolsCommandHelp): string {
+  return c.verb ?? c.name.split("-")[0];
+}
+
+function nounOf(c: DbatoolsCommandHelp): string {
+  return c.noun ?? c.name.slice(c.name.indexOf("-") + 1);
+}
+
 /**
  * Filter the help index with optional verb / noun / keyword / riskLevel filters.
  * Keyword matches against name, synopsis, and description (case-insensitive).
@@ -59,12 +68,12 @@ export function searchCommands(
 
   if (opts.verb) {
     const v = opts.verb.toLowerCase();
-    commands = commands.filter((c) => c.verb.toLowerCase() === v);
+    commands = commands.filter((c) => verbOf(c).toLowerCase() === v);
   }
 
   if (opts.noun) {
     const n = opts.noun.toLowerCase();
-    commands = commands.filter((c) => c.noun.toLowerCase().includes(n));
+    commands = commands.filter((c) => nounOf(c).toLowerCase().includes(n));
   }
 
   if (opts.keyword) {
