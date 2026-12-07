@@ -40,15 +40,15 @@ jobs:
         run: |
           NAME=$(node -p "require('./package.json').name")
           VERSION=$(node -p "require('./package.json').version")
-          for i in $(seq 1 30); do
+          for i in $(seq 1 90); do
             if [ "$(npm view "$NAME@$VERSION" version --prefer-online 2>/dev/null)" = "$VERSION" ]; then
               echo "$NAME@$VERSION is available on npm."
               exit 0
             fi
-            echo "Waiting for $NAME@$VERSION on npm ($i/30)..."
+            echo "Waiting for $NAME@$VERSION on npm ($i/90)..."
             sleep 10
           done
-          echo "::error::$NAME@$VERSION did not appear on npm within 5 minutes."
+          echo "::error::$NAME@$VERSION did not appear on npm within 15 minutes."
           exit 1
 
       - name: Install mcp-publisher
