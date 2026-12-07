@@ -238,7 +238,7 @@ server.registerTool(
         .max(100)
         .describe("Exact dbatools command name to execute, e.g. Get-DbaDatabase"),
       parameters: z
-        .record(z.unknown())
+        .record(z.string(), z.unknown())
         .default({})
         .describe(
           "Key-value map of parameters. Strings, numbers, and booleans map directly to PowerShell parameters. " +
