@@ -3,13 +3,34 @@ import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 
 const READONLY_VERBS = new Set([
   "Get", "Test", "Find", "Measure", "Select", "Show",
-  "Watch", "Compare", "Search", "Resolve", "Read", "ConvertTo", "Export", "Format", "Where",
+  "Watch", "Compare", "Search", "Resolve", "Read", "ConvertTo", "Format", "Where",
 ]);
 
 const DESTRUCTIVE_VERBS = new Set([
   "Remove", "Drop", "Delete", "Uninstall", "Revoke", "Disable", "Reset",
   "Clear", "Unregister", "Restore", "Stop", "Invoke", "Rename", "Restart", "Write",
 ]);
+
+/**
+ * Commands whose verb suggests the wrong tier. Export-* is not in either verb
+ * list, so it defaults to "change" (it writes files); the ones here are worse.
+ */
+const RISK_OVERRIDES: Record<string, "change" | "destructive"> = {
+  // Restores backups to a server, runs CHECKDB, then drops the restored databases.
+  "Test-DbaLastBackup": "destructive",
+  // Write decrypted passwords, password hashes or both to files.
+  "Export-DbaCredential": "destructive",
+  "Export-DbaLinkedServer": "destructive",
+  "Export-DbaLogin": "destructive",
+  "Export-DbaInstance": "destructive",
+  // Post tracer tokens into replication publications.
+  "Test-DbaReplLatency": "change",
+  "Test-DbaRepLatency": "change", // alias
+  // Creates the Extended Events session on the server (unless -OutputScriptOnly).
+  "ConvertTo-DbaXESession": "change",
+  // Writes the connections it finds into a table.
+  "Watch-DbaDbLogin": "change",
+};
 
 /** Shared regex for validating PowerShell property names (single source of truth). */
 export const PROPERTY_NAME_REGEX = /^[A-Za-z][A-Za-z0-9]*$/;
@@ -27,7 +48,8 @@ export function escapePsSingleQuoted(value: string): string {
 }
 
 /**
- * Classify a dbatools command into a risk tier based on its verb.
+ * Classify a dbatools command into a risk tier based on its verb, with
+ * per-command overrides for commands whose verb is misleading.
  * readonly  — safe to run without confirmation
  * change    — modifies state but is reversible
  * destructive — data loss risk; blocked by safe mode until confirm:true
@@ -35,6 +57,8 @@ export function escapePsSingleQuoted(value: string): string {
 export function classifyCommand(
   name: string
 ): "readonly" | "change" | "destructive" {
+  const override = RISK_OVERRIDES[name];
+  if (override) return override;
   const verb = name.split("-")[0] ?? "";
   if (READONLY_VERBS.has(verb)) return "readonly";
   if (DESTRUCTIVE_VERBS.has(verb)) return "destructive";
