@@ -23,7 +23,33 @@ jobs:
         run: npm ci && npm run build
 
       - name: Publish to npm
-        run: npm publish --access public --provenance
+        # Skip when this version is already on npm, so a re-run can get past
+        # this step and retry the MCP Registry publish.
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$(npm view "$NAME@$VERSION" version --prefer-online 2>/dev/null)" = "$VERSION" ]; then
+            echo "$NAME@$VERSION is already on npm, skipping publish."
+          else
+            npm publish --access public --provenance
+          fi
+
+      - name: Wait for npm to serve this version
+        # The MCP Registry checks that the version exists on npm, and a version
+        # just published can take a while to appear there.
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          for i in $(seq 1 30); do
+            if [ "$(npm view "$NAME@$VERSION" version --prefer-online 2>/dev/null)" = "$VERSION" ]; then
+              echo "$NAME@$VERSION is available on npm."
+              exit 0
+            fi
+            echo "Waiting for $NAME@$VERSION on npm ($i/30)..."
+            sleep 10
+          done
+          echo "::error::$NAME@$VERSION did not appear on npm within 5 minutes."
+          exit 1
 
       - name: Install mcp-publisher
         run: |
