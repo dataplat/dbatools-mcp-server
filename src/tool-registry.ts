@@ -15,6 +15,18 @@ const DESTRUCTIVE_VERBS = new Set([
 export const PROPERTY_NAME_REGEX = /^[A-Za-z][A-Za-z0-9]*$/;
 
 /**
+ * Escape text for use inside a PowerShell single-quoted string literal.
+ *
+ * PowerShell treats U+2018, U+2019, U+201A and U+201B as single quotes too,
+ * not just the ASCII apostrophe, so each of them must be doubled as well or a
+ * value containing one terminates the literal early and the rest is parsed as
+ * code. Mirrors CodeGeneration.EscapeSingleQuotedStringContent.
+ */
+export function escapePsSingleQuoted(value: string): string {
+  return value.replace(/['‘’‚‛]/g, (q) => q + q);
+}
+
+/**
  * Classify a dbatools command into a risk tier based on its verb.
  * readonly  — safe to run without confirmation
  * change    — modifies state but is reversible
@@ -131,8 +143,8 @@ export function buildPowerShellScript(
 
     // Special case: SqlCredential object → build a PSCredential in the script
     if (key === "SqlCredential" && isSqlCredentialDescriptor(value)) {
-      const escapedUser = value.username.replace(/'/g, "''");
-      const escapedPass = value.password.replace(/'/g, "''");
+      const escapedUser = escapePsSingleQuoted(value.username);
+      const escapedPass = escapePsSingleQuoted(value.password);
       preambleLines.push(
         `$__securePass = ConvertTo-SecureString '${escapedPass}' -AsPlainText -Force`,
         `$__cred = New-Object System.Management.Automation.PSCredential('${escapedUser}', $__securePass)`
@@ -147,8 +159,8 @@ export function buildPowerShellScript(
       if (!Number.isFinite(value)) throw new Error(`Non-finite number for -${key}`);
       splatEntries.push(`    ${key} = ${value}`);
     } else {
-      // Sanitize string: escape embedded single-quotes
-      const escaped = String(value).replace(/'/g, "''");
+      // Sanitize string: escape embedded single-quotes (ASCII and Unicode)
+      const escaped = escapePsSingleQuoted(String(value));
       splatEntries.push(`    ${key} = '${escaped}'`);
     }
   }
